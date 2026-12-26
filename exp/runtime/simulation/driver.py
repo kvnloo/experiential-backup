@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import stat
@@ -163,10 +164,16 @@ class Gateway:
         self._host = url.hostname
         self._port = url.port
         self._client = HTTPSConnection if url.scheme == "https" else HTTPConnection
+        try:
+            self._timeout = float(os.getenv("EXPLABS_EVALUATION_TIMEOUT_SECONDS", "300"))
+        except ValueError:
+            raise ValueError("Set a numeric verifier request timeout in seconds.") from None
+        if not math.isfinite(self._timeout) or self._timeout <= 0:
+            raise ValueError("Set a finite positive verifier request timeout in seconds.")
 
     def __call__(self, body: Record, *, revision: str | None = None) -> Record:
         """Reject redirects, incomplete turns, changed model pins and ambiguous responses."""
-        client = self._client(self._host, self._port, timeout=90)
+        client = self._client(self._host, self._port, timeout=self._timeout)
         try:
             client.request(
                 "POST",
